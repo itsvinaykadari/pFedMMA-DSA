@@ -6,6 +6,115 @@ from prettytable import PrettyTable
 from scipy.cluster.hierarchy import dendrogram, linkage, fcluster
 from sklearn.cluster import AgglomerativeClustering
 
+# def dynamic_shared_adapter_aggregate(local_weights, idxs_users, datanumber_client, performance_metrics=None):
+#     """
+#     Aggregate adapter layers dynamically (DSA).
+#     local_weights: list of AdapterLearner.state_dict() from each client
+#     """
+#     total_data_points = sum([datanumber_client[i] for i in idxs_users])
+#     w_avg = copy.deepcopy(local_weights[idxs_users[0]])
+
+#     # Adapter layers (text, visual, shared)
+#     adapter_keys = [k for k in w_avg.keys() if "adapter" in k]
+
+#     # Compute dynamic weights (default: data-proportional)
+#     if performance_metrics:
+#         scores = np.array([performance_metrics[i] for i in idxs_users])
+#         scores = (scores - scores.min()) / (scores.max() - scores.min() + 1e-8)
+#         dynamic_weights = scores / scores.sum()
+#     else:
+#         dynamic_weights = np.array([datanumber_client[i] for i in idxs_users])
+#         dynamic_weights = dynamic_weights / dynamic_weights.sum()
+
+#     # Aggregate adapters
+#     for key in adapter_keys:
+#         w_avg[key] = 0
+#         for j, client_idx in enumerate(idxs_users):
+#             client_param = local_weights[client_idx][key]
+#             if client_param is not None:
+#                 w_avg[key] += dynamic_weights[j] * client_param
+#     # Non-adapter layers: standard FedAvg
+#     for key in w_avg.keys():
+#         if key not in adapter_keys:
+#             w_avg[key] = sum(
+#                 (datanumber_client[i] / total_data_points) * local_weights[i][key] for i in idxs_users
+#             )
+
+#     return w_avg
+
+
+import copy
+import torch
+import torch.nn.functional as F
+
+def dynamic_shared_adapter_aggregate(
+    local_weights, idxs_users, datanumber_client,
+    performance_metrics=None,
+    similarity_based=False,
+    prev_global_weights=None,
+    smoothing_alpha=0.9
+):
+    """
+    Dynamic Shared Adapter Aggregation (DSA)
+    - local_weights: list of dicts (client state_dicts of adapters)
+    - idxs_users: list of participating client indices
+    - datanumber_client: list of data points per client
+    - performance_metrics: dict {client_idx: metric_value} for weighting
+    - similarity_based: whether to use cosine similarity between adapters
+    - prev_global_weights: previous global weights for smoothing
+    - smoothing_alpha: weight for previous global weights (0–1)
+    """
+
+    n_clients = len(idxs_users)
+    device = local_weights[0][list(local_weights[0].keys())[0]].device
+
+    # 1️⃣ Identify adapter keys
+    adapter_keys = [k for k in local_weights[0].keys() if "adapter" in k or "prompt" in k or "shared" in k]
+
+    # 2️⃣ Compute dynamic weights
+    if performance_metrics:
+        scores = torch.tensor([performance_metrics[i] for i in idxs_users], dtype=torch.float32)
+        scores = (scores - scores.min()) / (scores.max() - scores.min() + 1e-8)
+        dyn_weights = scores / scores.sum()
+    else:
+        # fallback to data-proportional weights
+        data_weights = torch.tensor([datanumber_client[i] for i in idxs_users], dtype=torch.float32)
+        dyn_weights = data_weights / data_weights.sum()
+
+    dyn_weights = dyn_weights.to(device)
+
+    # 3️⃣ Optional: similarity-based refinement
+    if similarity_based:
+        cos_sim = torch.nn.CosineSimilarity(dim=-1)
+        for i in range(n_clients):
+            for j in range(n_clients):
+                sim_score = 0
+                count = 0
+                for key in adapter_keys:
+                    a = local_weights[idxs_users[i]][key].flatten()
+                    b = local_weights[idxs_users[j]][key].flatten()
+                    sim_score += cos_sim(a, b)
+                    count += 1
+                sim_score /= count
+                dyn_weights[i] = dyn_weights[i] * sim_score
+        dyn_weights = dyn_weights / dyn_weights.sum()
+
+    # 4️⃣ Aggregate adapter layers
+    w_avg = copy.deepcopy(local_weights[idxs_users[0]])
+    for key in adapter_keys:
+        w_avg[key] = 0
+        for j, client_idx in enumerate(idxs_users):
+            param = local_weights[client_idx][key]
+            if param is not None:
+                w_avg[key] += dyn_weights[j] * param
+
+        # 5️⃣ Smoothing with previous global weights
+        if prev_global_weights is not None:
+            w_avg[key] = smoothing_alpha * prev_global_weights[key] + (1 - smoothing_alpha) * w_avg[key]
+
+    return w_avg
+
+
 def average_weights(w,idxs_users,datanumber_client,islist=False):
     """
     Returns the average of the weights.

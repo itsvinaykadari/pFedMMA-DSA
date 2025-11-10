@@ -12,7 +12,7 @@ from prettytable import PrettyTable
 import numpy as np
 from collections import OrderedDict
 # from tqdm import tqdm
-from fed_utils import average_weights, cluster_weights, count_parameters, cosine_match_weights
+from fed_utils import dynamic_shared_adapter_aggregate,average_weights, cluster_weights, count_parameters, cosine_match_weights
 # from utils import get_dataset, average_weights, exp_details, count_parameters
 # from draw import visualize
 
@@ -321,11 +321,37 @@ def main(args):
                     local_trainer.model.load_state_dict(local_weights_per[idx], strict=False)
                 local_trainer.train(idx=idx, global_epoch=epoch, is_fed=True)
                 local_weight = local_trainer.model.state_dict()
-                local_weights_0[idx] = copy.deepcopy(local_weight['prompt_learner.ctx'])
-                local_weights_per[idx]['prompt_learner.ctx'] = local_weights_0[idx]
+                # local_weights_0[idx] = copy.deepcopy(local_weight['prompt_learner.ctx'])
+                # local_weights_per[idx]['prompt_learner.ctx'] = local_weights_0[idx]
+                # collect full adapter weights for DSA
+                adapter_keys = [k for k in local_weight.keys() if "adapter" in k or "prompt" in k or "shared" in k]
+                local_weights_0[idx] = {k: copy.deepcopy(local_weight[k]) for k in adapter_keys}
+
+                # optionally keep local_weights_per updated
+                for k in adapter_keys:
+                    local_weights_per[idx][k] = local_weights_0[idx][k]
+
             print("------------local train finish epoch:", epoch, "-------------")
 
-            global_weights = average_weights(local_weights_0,idxs_users, datanumber_client, islist=True)
+            # global_weights = average_weights(local_weights_0,idxs_users, datanumber_client, islist=True)
+            if args.aggregation == "DSA":
+                # optional: pass client validation metrics if available
+                # performance_metrics = None  # or a dict {client_idx: metric_value}
+                global_weights = dynamic_shared_adapter_aggregate(
+                    local_weights_0,
+                    idxs_users,
+                    datanumber_client,
+                    performance_metrics=client_acc_dict,    # optional
+                    similarity_based=True,                  # optional
+                    prev_global_weights=prev_global_weights,  # optional
+                    smoothing_alpha=0.9                     #
+                    # local_weights_0, idxs_users, datanumber_client, performance_metrics=performance_metrics
+                )
+                prev_global_weights = copy.deepcopy(global_weights)
+
+            else:
+                global_weights = average_weights(local_weights_0, idxs_users, datanumber_client, islist=True)
+
 
             print("------------local test start-------------")
             results = []
@@ -377,8 +403,16 @@ def main(args):
                 client_acc[idx].append(acc_idx[0])
                 results.append(acc_idx)
                 local_weight = local_trainer.model.state_dict()
-                local_weights_0[idx] = copy.deepcopy(local_weight['prompt_learner.ctx'])
-                local_weights_per[idx]['prompt_learner.ctx'] = local_weights_0[idx]
+                # local_weights_0[idx] = copy.deepcopy(local_weight['prompt_learner.ctx'])
+                # local_weights_per[idx]['prompt_learner.ctx'] = local_weights_0[idx]
+                # collect full adapter weights for DSA
+                adapter_keys = [k for k in local_weight.keys() if "adapter" in k or "prompt" in k or "shared" in k]
+                local_weights_0[idx] = {k: copy.deepcopy(local_weight[k]) for k in adapter_keys}
+
+                # optionally keep local_weights_per updated
+                for k in adapter_keys:
+                    local_weights_per[idx][k] = local_weights_0[idx][k]
+
             global_test_acc = []
             global_test_error = []
             global_test_f1 = []
@@ -423,8 +457,28 @@ def main(args):
                 local_weights_2[idx] = copy.deepcopy(local_weight['prompt_learner.V'])
             print("------------local train finish epoch:", epoch, "-------------")
 
-            global_weights = average_weights(local_weights_0, idxs_users, datanumber_client, islist=True)
+            # global_weights = average_weights(local_weights_0, idxs_users, datanumber_client, islist=True)
+            if args.aggregation == "DSA":
+                # optional: pass client validation metrics if available
+                # performance_metrics = None  # or a dict {client_idx: metric_value}
+                # global_weights = dynamic_shared_adapter_aggregate(
+                #     local_weights_0, idxs_users, datanumber_client, performance_metrics=performance_metrics
+                # )
+                # performance_metrics = None  # or a dict {client_idx: metric_value}
+                global_weights = dynamic_shared_adapter_aggregate(
+                    local_weights_0,
+                    idxs_users,
+                    datanumber_client,
+                    performance_metrics=client_acc_dict,    # optional
+                    similarity_based=True,                  # optional
+                    prev_global_weights=prev_global_weights,  # optional
+                    smoothing_alpha=0.9                     #
+                    # local_weights_0, idxs_users, datanumber_client, performance_metrics=performance_metrics
+                )
+                prev_global_weights = copy.deepcopy(global_weights)
 
+            else:
+                global_weights = average_weights(local_weights_0, idxs_users, datanumber_client, islist=True)
             print("------------local test start-------------")
             results = []
             all_users = list(range(0, cfg.DATASET.USERS))
@@ -675,6 +729,7 @@ if __name__ == "__main__":
     parser.add_argument('--adapter_end', type=int, default=12)
     parser.add_argument('--adapter_dim', type=int, default=32)
     parser.add_argument('--adapter_scale', type=float, default=0.001)
+    parser.add_argument("--aggregation", type=str, default="FedAvg", choices=["FedAvg", "DSA"])
 
 
     args = parser.parse_args()

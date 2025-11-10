@@ -14,8 +14,10 @@ INPUT:
 
 OPTIM:
   NAME: "sgd"
+  # NAME: "adamw"
   LR: 0.001
-  LR_SCHEDULER: "single_step"
+  # LR_SCHEDULER: "single_step"
+  LR_SCHEDULER: "cosine"
   WARMUP_EPOCH: 0
   WARMUP_TYPE: "constant"
   WARMUP_CONS_LR: 1e-5

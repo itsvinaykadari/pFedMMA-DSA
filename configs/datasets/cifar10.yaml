@@ -1,2 +1,7 @@
 DATASET:
   NAME: "Cifar10"
+
+MODEL:
+  BACKBONE:
+    NAME:  "ViT-B/32"
+    PRETRAINED: True

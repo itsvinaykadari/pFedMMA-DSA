@@ -1,0 +1,50 @@
+srun --gres=gpu:1 --pty bash
+srun -p cse-gpu-all --nodelist=dgx-a100-02 --pty bash
+
+module load anaconda3/2024.02-1
+conda activate pfedmma
+
+ python federated_main.py     --model pFedMMA     --trainer pFedMMA     --num_users 10     --round 2  
+   --local_epoch 2     --lr 0.001     --root DATA/     --output-dir output/pfedmma_cifar10     --config-file configs/trainers/PLOT/vit_b16.yaml     -
+-dataset-config-file configs/datasets/cifar10.yaml
+
+ python federated_main.py     --model pFedMMA  --beta 10   --trainer pFedMMA     --num_users 10     --round 2  --local_epoch 2     --lr 0.001     --root DATA/CIFAR10     --output-dir output/pfedmma_cifar10     --config-file configs/trainers/PLOT/vit_b16.yaml     --dataset-config-file configs/datasets/cifar10.yaml
+
+ python federated_main.py     --model pFedMMA  --beta 10    --trainer pFedMMA     --num_users 10     --round 2  --local_epoch 2     --lr 0.001     --root DATA/oxford_flowers     --output-dir output/pfedmma_oxford_flowers     --config-file configs/trainers/PLOT/vit_b16.yaml     --dataset-config-file configs/datasets/cifar10.yaml
+
+
+python federated_main.py \
+    --model pFedMMA \
+    --trainer pFedMMA \
+    --num_users 100 \
+    --round 50 \
+    --local_epoch 1 \
+    --lr 0.001 \
+    --frac 0.1 \
+    --beta 5 \
+    --root DATA/CIFAR10 \
+    --output-dir output/pfedmma_cifar10 \
+    --dataset-config-file configs/datasets/cifar10.yaml \
+    --config-file configs/trainers/PLOT/vit_b16.yaml
+
+python federated_main.py     --model pFedMMA     --trainer pFedMMA     --num_users 100     --round 50     --local_epoch 1     --lr 0.001     --frac 0.1     --beta 5     --root DATA/CIFAR10     --output-dir output/pfedmma_cifar10     --dataset-config-file configs/datasets/cifar10.yaml     --config-file configs/trainers/PLOT/vit_b16.yaml
+
+python federated_main.py     --model pFedMMA     --trainer pFedMMA     --num_users 100     --round 50     --local_epoch 1     --lr 0.001     --frac 0.1     --beta 1     --root DATA/CIFAR10     --output-dir output/pfedmma_cifar10     --dataset-config-file configs/datasets/cifar10.yaml     --config-file configs/trainers/PLOT/vit_b16.yaml
+
+python federated_main.py     --model pFedMMA     --trainer pFedMMA     --num_users 100     --round 50     --local_epoch 1     --lr 0.001     --frac 0.1     --beta 0.5     --root DATA/CIFAR10     --output-dir output/pfedmma_cifar10     --dataset-config-file configs/datasets/cifar10.yaml     --config-file configs/trainers/PLOT/vit_b16.yaml
+
+ python federated_main.py     --model pFedMMA     --trainer pFedMMA     --num_users 10     --round 50     --local_epoch 2     --lr 0.001     --frac 1.0     --beta 10     --root DATA/oxford_pets     --output-dir output/pfedmma_oxfordpets     --dataset-config-file configs/datasets/oxford_pets.yaml     --config-file configs/trainers/PLOT/vit_b16.yaml
+
+ python federated_main.py     --model pFedMMA     --trainer pFedMMA     --num_users 10     --round 50     --local_epoch 2     --lr 0.001     --frac 1.0     --beta 10     --root DATA/dtd     --output-dir output/pfedmma_dtd     --dataset-config-file configs/datasets/dtd.yaml     --config-file configs/trainers/PLOT/vit_b16.yaml
+
+
+ python federated_main.py     --model pFedMMA     --trainer pFedMMA     --num_users 10     --round 50     --local_epoch 2     --lr 0.001     --frac 1.0     --beta 10     --root DATA/food101     --output-dir output/pfedmma_food101     --dataset-config-file configs/datasets/food101.yaml     --config-file configs/trainers/PLOT/vit_b16.yaml
+
+
+
+python federated_main.py     --model pFedMMA     --trainer pFedMMA     --num_users 100     --round 50     --local_epoch 2 --adapter_scale 0.0005    --lr 0.0005     --frac 0.1     --beta 10     --root DATA/CIFAR10     --output-dir output/pfedmma_cifar10     --dataset-config-file configs/datasets/cifar10.yaml     --config-file configs/trainers/PLOT/vit_b16.yaml --aggregation DSA
+
+python federated_main.py     --model pFedMMA     --trainer pFedMMA     --num_users 100     --round 50     --local_epoch 5 --adapter_scale 0.0005    --lr 0.0005     --frac 0.1     --beta 10     --root DATA/CIFAR10     --output-dir output/pfedmma_cifar10     --dataset-config-file configs/datasets/cifar10.yaml     --config-file configs/trainers/PLOT/vit_b16.yaml --aggregation DSA
+
+
+ python federated_main.py     --model pFedMMA     --trainer pFedMMA     --num_users 10     --round 50     --local_epoch 5     --lr 0.0005     --adapter_scale 0.0005  --frac 1.0     --beta 10     --root DATA/dtd     --output-dir output/pfedmma_dtd     --dataset-config-file configs/datasets/dtd.yaml     --config-file configs/trainers/PLOT/vit_b16.yaml  --aggregation DSA

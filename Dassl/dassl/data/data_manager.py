@@ -5,7 +5,7 @@ from torch.utils.data import Dataset as TorchDataset
 
 from Dassl.dassl.utils import read_image
 from Dassl.dassl.data.datasets import DATASET_REGISTRY
-from datasets.caltech101 import Caltech101
+# from datasets.caltech101 import Caltech101
 from collections import defaultdict
 
 from .datasets import build_dataset

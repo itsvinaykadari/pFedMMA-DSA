@@ -275,6 +275,15 @@ class pFedMMA(TrainerX):
         if device_count > 1:
             print(f"Multiple GPUs detected (n_gpus={device_count}), use all of them!")
             self.model = nn.DataParallel(self.model)
+        if isinstance(self.model, nn.DataParallel):
+            model_ref = self.model.module
+        else:
+            model_ref = self.model
+
+        print("Text adapter:", model_ref.adapter_learner.text_adapter)
+        print("Visual adapter:", model_ref.adapter_learner.visual_adapter)
+        print("Shared adapter:", model_ref.adapter_learner.shared_adapter)
+
 
     def forward_backward(self, batch):
         image, label = self.parse_batch_train(batch)
